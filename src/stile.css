@@ -655,14 +655,25 @@ button.casella:hover { background: var(--bordo); }
 /* Su schermi stretti (iPhone mini/SE) numeri un po' più piccoli. */
 @media (max-width: 370px) {
   .voce-nav { font-size: 10px; }
-  .eroe h2 { font-size: 50px; }
-  .eroe h2 b { font-size: 116px; }
+  /* Il titolo si restringe con lo schermo: "Allenamento" resta su una riga. */
+  .eroe h2 { font-size: min(50px, 14vw); }
+  .eroe h2 b { font-size: min(116px, 33vw); }
+  .eroe-su { gap: 8px; }
+  .eroe-su p { white-space: nowrap; }
+  .rotazione { gap: 4px; }
+  .rotazione button { width: 32px; height: 32px; }
   .cifre dd { font-size: 36px; }
   .riga-serie { grid-template-columns: 16px 1.35fr 1fr 48px; gap: 5px; }
   .riga-serie .campo { font-size: 25px; }
   .campo-passo button { width: 26px; }
   .recupero-pulsante { padding: 0 8px; }
   .anello-recupero { width: 44px; height: 44px; }
+}
+
+@media (max-width: 335px) {
+  .voce-nav { font-size: 9px; }
+  .eroe-su { font-size: 14px; }
+  .rotazione button { width: 27px; height: 27px; font-size: 13px; }
 }
 
 @media (min-width: 600px) {
