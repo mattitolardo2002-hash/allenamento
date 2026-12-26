@@ -3,8 +3,8 @@ import { db, nuovoId } from '../dati/db';
 import type { Scheda } from '../dati/tipi';
 import { vai } from '../navigazione';
 import { EditorScheda } from './EditorScheda';
-import { IconChevronLeft } from '@tabler/icons-react';
-import { IconaNumero } from '../componenti/Icone';
+import { IconChevronDown, IconChevronLeft, IconChevronUp, IconPlus } from '@tabler/icons-react';
+import { Disco } from '../componenti/Dischi';
 
 // Sezione Schede: elenco delle schede oppure, se ne è aperta una, il suo editor.
 export function Schede({ dettaglio }: { dettaglio: string | null }) {
@@ -43,11 +43,14 @@ function ElencoSchede() {
 
   return (
     <>
-      <button type="button" className="pulsante-indietro" onClick={() => vai('allenati')}>
+      <button type="button" className="pulsante-indietro solo-telefono" onClick={() => vai('allenati')}>
         <IconChevronLeft size={20} aria-hidden="true" />
-        Allenati
+        Oggi
       </button>
-      <h1 className="titolo-pagina">Le tue schede</h1>
+      <h1 className="titolo-pagina">Schede</h1>
+      <p className="testo-tenue">
+        L’ordine è quello della rotazione: dopo un allenamento tocca alla scheda successiva. Il colore segue la posizione.
+      </p>
 
       {schede.length === 0 && (
         <section className="riquadro vuoto">
@@ -59,13 +62,13 @@ function ElencoSchede() {
         {schede.map((s, i) => (
           <li key={s.id} className="riquadro scheda">
             <button type="button" className="scheda-apri" onClick={() => vai('schede', s.id)}>
-              <IconaNumero n={i + 1} />
+              <Disco indice={i} misura={52} />
               <span>
                 <span className="scheda-nome">{s.nome}</span>
                 <span className="testo-tenue piccolo">
                   {s.voci.length === 1 ? '1 esercizio' : `${s.voci.length} esercizi`}
                 </span>
-                <span className="scheda-riassunto">{s.voci.map((v) => nomeEsercizio(v.esercizioId)).join(' · ')}</span>
+                <span className="scheda-riassunto">{s.voci.map((v) => nomeEsercizio(v.esercizioId)).join(', ')}</span>
               </span>
             </button>
             <div className="scheda-ordine">
@@ -76,9 +79,7 @@ function ElencoSchede() {
                 disabled={i === 0}
                 onClick={() => sposta(i, -1)}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 15l6-6 6 6" />
-                </svg>
+                <IconChevronUp size={20} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -87,9 +88,7 @@ function ElencoSchede() {
                 disabled={i === schede.length - 1}
                 onClick={() => sposta(i, 1)}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
+                <IconChevronDown size={20} aria-hidden="true" />
               </button>
             </div>
           </li>
@@ -97,11 +96,9 @@ function ElencoSchede() {
       </ul>
 
       <button type="button" className="pulsante largo" onClick={nuovaScheda}>
-        + Nuova scheda
+        <IconPlus size={18} aria-hidden="true" />
+        Nuova scheda
       </button>
-      <p className="testo-tenue piccolo centrato">
-        L’ordine è quello della rotazione: dopo un allenamento l’app ti propone la scheda successiva.
-      </p>
     </>
   );
 }

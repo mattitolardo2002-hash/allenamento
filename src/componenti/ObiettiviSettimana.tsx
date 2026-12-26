@@ -104,8 +104,8 @@ export function FinestraObiettiviSettimana({ aperta, onChiudi }: { aperta: boole
       </div>
 
       <p className="testo-tenue piccolo">
-        Metti 0 per una settimana di pausa: quell’anello sparisce dalla home e la serie di settimane di fila
-        non si interrompe. Gli obiettivi predefiniti si cambiano in Altro.
+        Metti 0 per una settimana di pausa: quell’obiettivo sparisce da Oggi e la serie di settimane di fila
+        non si interrompe. Gli obiettivi predefiniti si cambiano in Impostazioni.
       </p>
       {personalizzata && (
         <button type="button" className="pulsante largo" onClick={() => impostaSettimana(lunedi, null)}>
@@ -122,7 +122,7 @@ export function FinestraObiettiviSettimana({ aperta, onChiudi }: { aperta: boole
                 <button type="button" className="voce-scelta" onClick={() => setLunedi(l)}>
                   <span>{etichettaSettimana(l)}</span>
                   <span className="testo-tenue piccolo">
-                    Pesi {o.pesi === 0 ? 'pausa' : o.pesi} · Cardio {o.cardio === 0 ? 'pausa' : o.cardio}
+                    Pesi {o.pesi === 0 ? 'pausa' : o.pesi}, cardio {o.cardio === 0 ? 'pausa' : o.cardio}
                   </span>
                 </button>
               </li>

@@ -1,32 +1,34 @@
-// Genera le icone PNG dell'app (bilanciere chiaro su fondo scuro) senza
+// Genera le icone PNG dell'app (un disco da palestra su fondo scuro) senza
 // librerie esterne. Si lancia con: npm run icone
 // Le icone finiscono in public/ e vengono copiate così come sono nella build.
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const SFONDO = [0x0d, 0x0f, 0x12];
-const SEGNO = [0xd6, 0xdd, 0xe6];
+const SFONDO = [0x17, 0x19, 0x1d];
 
-// Rettangoli del bilanciere su una griglia 100×100: [x1, y1, x2, y2].
-const FORME = [
-  [18, 48, 82, 52], // barra
-  [28, 30, 34, 70], // disco grande sinistro
-  [21, 37, 26, 63], // disco piccolo sinistro
-  [66, 30, 72, 70], // disco grande destro
-  [74, 37, 79, 63], // disco piccolo destro
+// Il disco, dal bordo al foro: raggio (su 100) e colore di ogni anello.
+const ANELLI = [
+  [39, [0xd9, 0xa2, 0x12]],
+  [37, [0xf4, 0xb8, 0x1a]],
+  [22, [0xd6, 0x9f, 0x14]],
+  [20.5, [0xf4, 0xb8, 0x1a]],
+  [11.5, [0xd3, 0xd7, 0xdc]],
+  [5, SFONDO],
 ];
 
-// Copertura di un pixel: campioniamo 4×4 punti per avere bordi puliti.
-function copertura(px, py, lato) {
-  let dentro = 0;
+// Colore di un pixel: media di 4×4 campioni per avere bordi puliti.
+function colore(px, py, lato) {
+  const somma = [0, 0, 0];
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 4; j++) {
-      const x = ((px + (i + 0.5) / 4) / lato) * 100;
-      const y = ((py + (j + 0.5) / 4) / lato) * 100;
-      if (FORME.some(([x1, y1, x2, y2]) => x >= x1 && x < x2 && y >= y1 && y < y2)) dentro++;
+      const x = ((px + (i + 0.5) / 4) / lato) * 100 - 50;
+      const y = ((py + (j + 0.5) / 4) / lato) * 100 - 50;
+      let c = SFONDO;
+      for (const [raggio, tinta] of ANELLI) if (Math.hypot(x, y) <= raggio) c = tinta;
+      c.forEach((v, k) => (somma[k] += v));
     }
   }
-  return dentro / 16;
+  return somma.map((v) => Math.round(v / 16));
 }
 
 // Tabella CRC32 richiesta dal formato PNG.
@@ -55,10 +57,7 @@ function png(lato) {
   for (let y = 0; y < lato; y++) {
     const inizio = y * (lato * 3 + 1);
     for (let x = 0; x < lato; x++) {
-      const a = copertura(x, y, lato);
-      for (let c = 0; c < 3; c++) {
-        righe[inizio + 1 + x * 3 + c] = Math.round(SFONDO[c] * (1 - a) + SEGNO[c] * a);
-      }
+      colore(x, y, lato).forEach((v, c) => (righe[inizio + 1 + x * 3 + c] = v));
     }
   }
   const intestazione = Buffer.alloc(13);
@@ -79,13 +78,10 @@ writeFileSync('public/apple-touch-icon.png', png(180));
 writeFileSync('public/icona-192.png', png(192));
 writeFileSync('public/icona-512.png', png(512));
 
-// Favicon vettoriale per il browser del Mac, con gli stessi rettangoli.
-const hex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
-const rettangoli = FORME.map(
-  ([x1, y1, x2, y2]) => `<rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}"/>`,
-).join('');
+// La versione vettoriale, per la linguetta del browser: fondo tondo.
+const rgb = (c) => `rgb(${c.join(',')})`;
+const cerchi = ANELLI.map(([r, c]) => `<circle cx="50" cy="50" r="${Math.round(r * 11.5) / 10}" fill="${rgb(c)}"/>`).join('');
 writeFileSync(
   'public/favicon.svg',
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${hex(SFONDO)}"/><g fill="${hex(SEGNO)}">${rettangoli}</g></svg>\n`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${rgb(SFONDO)}"/>${cerchi}</svg>\n`,
 );
-console.log('Icone generate in public/');

@@ -2,15 +2,19 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../dati/db';
 import type { Cardio, Sessione } from '../dati/tipi';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { dataLocale, dataLunga } from '../logica/formato';
 import { vai } from '../navigazione';
 import { Conferma } from '../componenti/Finestra';
-import { FinestraCardio, NOMI_CARDIO, riassuntoCardio } from '../componenti/ModuloCardio';
+import { FinestraCardio, NOMI_CARDIO } from '../componenti/ModuloCardio';
+import { SegnoGiorno } from '../componenti/Dischi';
+import { ElencoStorico, unisciStorico, type Attivita } from '../componenti/ElencoStorico';
+import { recordPerSessione } from '../logica/record';
 import { PREFISSO_SESSIONE } from './Allenati';
 
 // Mese e giorno visti l'ultima volta: tornando dal dettaglio di un
 // allenamento si ritrova il calendario dove lo si era lasciato.
-let ricordo: { mese: string; giorno: string | null } | null = null;
+let ricordo: { mese: string; giorno: string | null; tutto: boolean } | null = null;
 
 /** Da dove si è aperto il dettaglio di un allenamento (per il tasto Indietro). */
 export let apertoDalCalendario = false;
@@ -20,8 +24,8 @@ export function segnaRitorno(daCalendario: boolean) {
 
 const GIORNI = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
 
-/** Una voce del giorno: allenamento con i pesi oppure cardio. */
-type Attivita = { tipo: 'pesi'; s: Sessione } | { tipo: 'cardio'; c: Cardio };
+// Righe mostrate per volta in "Tutto lo storico".
+const PAGINA = 40;
 
 /** "2026-11" → primo giorno, numero di giorni e posizione del 1° nella settimana. */
 function infoMese(mese: string) {
@@ -38,39 +42,41 @@ function spostaMese(mese: string, verso: number): string {
 }
 
 /**
- * Calendario degli allenamenti: un mese alla volta, con un pallino per i pesi
- * e uno per il cardio. Toccando un giorno si vedono le attività di quel giorno
- * e si possono aprire o eliminare.
+ * Storico degli allenamenti: un mese alla volta, con il disco della scheda
+ * nei giorni dei pesi e un anello in quelli di cardio, oppure tutto l'elenco.
+ * Toccando un giorno si vedono solo le sue attività; da qui si aprono e si eliminano.
  */
 export function Calendario() {
   const sessioni = useLiveQuery(() => db.sessioni.toArray(), []);
   const cardio = useLiveQuery(() => db.cardio.toArray(), []);
+  const schede = useLiveQuery(() => db.schede.orderBy('ordine').toArray(), []);
   const oggi = dataLocale();
   const [mese, setMese] = useState(ricordo?.mese ?? oggi.slice(0, 7));
   const [giorno, setGiorno] = useState<string | null>(ricordo?.giorno ?? null);
+  const [tutto, setTutto] = useState(ricordo?.tutto ?? false);
+  const [mostrate, setMostrate] = useState(PAGINA);
   const [daEliminare, setDaEliminare] = useState<Attivita | null>(null);
   const [cardioAperto, setCardioAperto] = useState<Cardio | null>(null);
 
-  if (!sessioni || !cardio) return null;
-  ricordo = { mese, giorno };
+  if (!sessioni || !cardio || !schede) return null;
+  ricordo = { mese, giorno, tutto };
 
   const { a, m, giorni, inizio } = infoMese(mese);
   const dataDi = (g: number) => `${mese}-${String(g).padStart(2, '0')}`;
 
-  // Attività del mese, raggruppate per giorno.
-  const perGiorno = new Map<string, Attivita[]>();
-  const aggiungi = (data: string, x: Attivita) => {
-    if (!data.startsWith(mese)) return;
-    perGiorno.set(data, [...(perGiorno.get(data) ?? []), x]);
+  const storico = unisciStorico(sessioni, cardio);
+  const data = (x: Attivita) => (x.tipo === 'pesi' ? x.s.data : x.c.data);
+  // Elenco: tutto, il mese mostrato oppure solo il giorno scelto.
+  const elenco = tutto ? storico : storico.filter((x) => (giorno ? data(x) === giorno : data(x).startsWith(mese)));
+  const cambiaMese = (verso: number) => {
+    setMese(spostaMese(mese, verso));
+    setGiorno(null);
+    setTutto(false);
   };
-  sessioni.forEach((s) => aggiungi(s.data, { tipo: 'pesi', s }));
-  cardio.forEach((c) => aggiungi(c.data, { tipo: 'cardio', c }));
 
   const nPesi = sessioni.filter((s) => s.data.startsWith(mese)).length;
   const nCardio = cardio.filter((c) => c.data.startsWith(mese)).length;
 
-  // Elenco sotto il calendario: il giorno scelto oppure tutto il mese.
-  const giorniElenco = giorno ? [giorno] : [...perGiorno.keys()].sort().reverse();
   const nomeMese = new Date(a, m - 1, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
 
   const apriSessione = (s: Sessione) => {
@@ -80,155 +86,117 @@ export function Calendario() {
 
   return (
     <>
-      <button type="button" className="pulsante-indietro" onClick={() => vai('allenati')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M15 6l-6 6 6 6" />
-        </svg>
-        Allenati
+      <button type="button" className="pulsante-indietro solo-telefono" onClick={() => vai('allenati')}>
+        <IconChevronLeft size={20} aria-hidden="true" />
+        Oggi
       </button>
-      <h1 className="titolo-pagina">Calendario</h1>
+      <h1 className="titolo-pagina">Storico</h1>
 
-      <section className="riquadro calendario">
-        <div className="naviga-periodo">
-          <button
-            type="button"
-            className="pulsante-icona"
-            aria-label="Mese precedente"
-            onClick={() => {
-              setMese(spostaMese(mese, -1));
-              setGiorno(null);
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 6l-6 6 6 6" />
-            </svg>
-          </button>
-          <span>
-            <strong className="mese-nome">{nomeMese}</strong>
-            <small className="testo-tenue">
-              {nPesi} pesi · {nCardio} cardio
-            </small>
-          </span>
-          <button
-            type="button"
-            className="pulsante-icona"
-            aria-label="Mese successivo"
-            disabled={mese >= oggi.slice(0, 7)}
-            onClick={() => {
-              setMese(spostaMese(mese, 1));
-              setGiorno(null);
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="griglia-mese" role="grid" aria-label={`Allenamenti di ${nomeMese}`}>
-          {GIORNI.map((g, i) => (
-            <span key={i} className="intestazione-giorno">
-              {g}
-            </span>
-          ))}
-          {Array.from({ length: inizio }, (_, i) => (
-            <span key={`vuoto-${i}`} />
-          ))}
-          {Array.from({ length: giorni }, (_, i) => {
-            const data = dataDi(i + 1);
-            const attivita = perGiorno.get(data) ?? [];
-            const pesi = attivita.some((x) => x.tipo === 'pesi');
-            const card = attivita.some((x) => x.tipo === 'cardio');
-            const classi = [
-              'giorno',
-              data === oggi && 'oggi',
-              data === giorno && 'scelto',
-              attivita.length > 0 && 'attivo',
-              data > oggi && 'futuro',
-            ]
-              .filter(Boolean)
-              .join(' ');
-            return (
-              <button
-                key={data}
-                type="button"
-                className={classi}
-                disabled={data > oggi}
-                aria-pressed={data === giorno}
-                aria-label={`${dataLunga(data)}: ${attivita.length ? `${attivita.length} attività` : 'nessuna attività'}`}
-                onClick={() => setGiorno(data === giorno ? null : data)}
-              >
-                <span>{i + 1}</span>
-                <span className="pallini">
-                  {pesi && <i className="pallino-pesi" />}
-                  {card && <i className="pallino-cardio" />}
-                </span>
+      <div className="colonne storico">
+        <div className="colonna lato">
+          <section className="riquadro">
+            <div className="naviga-periodo">
+              <button type="button" className="pulsante-icona" aria-label="Mese precedente" onClick={() => cambiaMese(-1)}>
+                <IconChevronLeft size={22} aria-hidden="true" />
               </button>
-            );
-          })}
-        </div>
-        <div className="legenda calendario-legenda">
-          <span>
-            <i className="pallino-pesi" /> Pesi
-          </span>
-          <span>
-            <i className="pallino-cardio" /> Cardio
-          </span>
-        </div>
-      </section>
+              <span>
+                <strong className="mese-nome">{nomeMese}</strong>
+                <small className="testo-tenue">
+                  {nPesi} di pesi, {nCardio} di cardio
+                </small>
+              </span>
+              <button
+                type="button"
+                className="pulsante-icona"
+                aria-label="Mese successivo"
+                disabled={mese >= oggi.slice(0, 7)}
+                onClick={() => cambiaMese(1)}
+              >
+                <IconChevronRight size={22} aria-hidden="true" />
+              </button>
+            </div>
 
-      <div className="titolo-con-azione">
-        <h2 className="titolo-sezione">{giorno ? dataLunga(giorno).replace(/ \d{4}$/, '') : `Tutto ${nomeMese}`}</h2>
-        {giorno && (
-          <button type="button" className="pulsante-testo" onClick={() => setGiorno(null)}>
-            Tutto il mese
-          </button>
-        )}
-      </div>
+            <div className="griglia-mese" role="group" aria-label={`Allenamenti di ${nomeMese}`}>
+              {GIORNI.map((g, i) => (
+                <span key={i} className="intestazione-giorno" aria-hidden="true">
+                  {g}
+                </span>
+              ))}
+              {Array.from({ length: inizio }, (_, i) => (
+                <span key={`vuoto-${i}`} />
+              ))}
+              {Array.from({ length: giorni }, (_, i) => {
+                const d = dataDi(i + 1);
+                const s = sessioni.find((x) => x.data === d);
+                const c = cardio.some((x) => x.data === d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`giorno${d === oggi ? ' oggi' : ''}`}
+                    disabled={d > oggi}
+                    aria-pressed={d === giorno}
+                    aria-label={`${dataLunga(d)}: ${[s?.schedaNome, c && 'cardio'].filter(Boolean).join(' e ') || 'nessuna attività'}`}
+                    onClick={() => {
+                      setGiorno(d === giorno ? null : d);
+                      setTutto(false);
+                    }}
+                  >
+                    <SegnoGiorno schede={schede} sessione={s} cardio={c} misura={30} />
+                    {i + 1}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="testo-tenue piccolo spazio-sopra">Disco pieno: pesi, col numero della scheda. Anello grigio: cardio.</p>
+          </section>
+        </div>
 
-      {giorniElenco.every((d) => !perGiorno.get(d)?.length) ? (
-        <section className="riquadro vuoto">
-          <p>{giorno ? 'Nessun allenamento in questo giorno.' : 'Nessun allenamento in questo mese.'}</p>
-        </section>
-      ) : (
-        <ul className="riquadro elenco-giorno">
-          {giorniElenco.flatMap((d) =>
-            (perGiorno.get(d) ?? []).map((x) => {
-              const chiave = x.tipo === 'pesi' ? x.s.id : x.c.id;
-              return (
-                <li key={chiave}>
-                  <button
-                    type="button"
-                    className="voce-giorno"
-                    onClick={() => (x.tipo === 'pesi' ? apriSessione(x.s) : setCardioAperto(x.c))}
-                  >
-                    <i className={x.tipo === 'pesi' ? 'pallino-pesi' : 'pallino-cardio'} />
-                    <span>
-                      <span className="storico-nome">{x.tipo === 'pesi' ? x.s.schedaNome : NOMI_CARDIO[x.c.tipo]}</span>
-                      <span className="testo-tenue piccolo">
-                        {!giorno && `${Number(d.slice(8))} · `}
-                        {x.tipo === 'pesi'
-                          ? `${x.s.durataMin} min · ${x.s.esercizi.reduce((t, e) => t + e.serie.filter((y) => !y.riscaldamento).length, 0)} serie`
-                          : riassuntoCardio(x.c)}
-                      </span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="pulsante-icona"
-                    aria-label="Elimina"
-                    onClick={() => setDaEliminare(x)}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M5 7h14M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3" />
-                    </svg>
-                  </button>
-                </li>
-              );
-            }),
+        <div className="colonna corpo">
+          <div className="titolo-con-azione fuori">
+            <h2 className="titolo-sezione">
+              {tutto ? 'Tutto lo storico' : giorno ? dataLunga(giorno).replace(/ \d{4}$/, '') : nomeMese}
+            </h2>
+            <button
+              type="button"
+              className="pulsante-testo"
+              onClick={() => {
+                if (giorno) setGiorno(null);
+                else setTutto(!tutto);
+              }}
+            >
+              {giorno || tutto ? 'Solo il mese' : 'Tutto lo storico'}
+            </button>
+          </div>
+
+          {elenco.length === 0 ? (
+            <section className="riquadro vuoto">
+              <p>
+                {tutto
+                  ? 'Ancora nessun allenamento.'
+                  : giorno
+                    ? 'Nessun allenamento in questo giorno.'
+                    : 'Nessun allenamento in questo mese.'}
+              </p>
+            </section>
+          ) : (
+            <ElencoStorico
+              voci={elenco.slice(0, mostrate)}
+              schede={schede}
+              record={recordPerSessione(sessioni)}
+              completo
+              onSessione={apriSessione}
+              onCardio={setCardioAperto}
+              onElimina={setDaEliminare}
+            />
           )}
-        </ul>
-      )}
+          {elenco.length > mostrate && (
+            <button type="button" className="pulsante largo" onClick={() => setMostrate(mostrate + PAGINA)}>
+              Mostra altri
+            </button>
+          )}
+        </div>
+      </div>
 
       <Conferma
         aperta={daEliminare !== null}

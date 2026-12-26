@@ -1,11 +1,11 @@
-import { IconBarbell, IconChartLine, IconDots, IconPlayerPlay, IconPlus, IconScale, type Icon } from '@tabler/icons-react';
+import { IconBarbell, IconChartLine, IconPlayerPlay, IconPlus, IconScale, IconSettings, type Icon } from '@tabler/icons-react';
 import { SEZIONI, type IdSezione } from '../navigazione';
 
 const ICONE: Partial<Record<IdSezione, Icon>> = {
   allenati: IconBarbell,
   progressi: IconChartLine,
   peso: IconScale,
-  altro: IconDots,
+  altro: IconSettings,
 };
 
 // Barra in basso: due sezioni a sinistra, il "+" al centro, due a destra.
@@ -22,7 +22,7 @@ export function BarraNavigazione({
   onPiu: () => void;
 }) {
   const nellaBarra = SEZIONI.filter((s) => s.inBarra);
-  // Le schede fanno parte di Allenati: la voce resta accesa.
+  // Le schede si aprono da Oggi: la voce resta accesa.
   const evidenziata = attiva === 'schede' ? 'allenati' : attiva;
   const voce = (s: (typeof SEZIONI)[number]) => {
     const Ic = ICONE[s.id]!;

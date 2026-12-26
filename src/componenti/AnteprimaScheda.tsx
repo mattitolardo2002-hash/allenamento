@@ -4,7 +4,6 @@ import type { Scheda } from '../dati/tipi';
 import { dataBreve } from '../logica/formato';
 import { serieUltimaVolta, ultimeVolte } from '../logica/storico';
 import { Finestra } from './Finestra';
-import { IconaEsercizio } from './Icone';
 
 /**
  * Anteprima di una scheda prima di iniziarla: per ogni esercizio cosa prevede
@@ -40,10 +39,9 @@ export function AnteprimaScheda({
               return (
                 <li key={i}>
                   <div className="anteprima-testa">
-                    <IconaEsercizio nome={es?.nome ?? ''} misura={34} />
                     <strong>{es?.nome ?? '?'}</strong>
                     <span className="testo-tenue piccolo">
-                      {v.serie}×{v.rip || '—'}
+                      {v.serie} × {v.rip || 'max'}
                     </span>
                   </div>
                   {alt && <span className="testo-tenue piccolo">oppure {alt.nome}</span>}
@@ -51,7 +49,7 @@ export function AnteprimaScheda({
                     <span className="anteprima-ultima">
                       <b>{serieUltimaVolta(ultima, es.tipo)}</b>
                       <small className="testo-tenue">
-                        {ultima.schedaNome} · {dataBreve(ultima.data)}
+                        {ultima.schedaNome}, {dataBreve(ultima.data)}
                       </small>
                     </span>
                   ) : (

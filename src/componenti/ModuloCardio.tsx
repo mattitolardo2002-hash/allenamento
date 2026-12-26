@@ -9,14 +9,14 @@ export const NOMI_CARDIO: Record<TipoCardio, string> = {
   corsa: 'Corsa',
 };
 
-/** Testo breve di un'attività cardio, es. "5,2 km · 5:30/km · 142 bpm". */
+/** Testo breve di un'attività cardio, es. "5,2 km, 5:30/km, 142 bpm". */
 export function riassuntoCardio(c: Cardio): string {
   const parti =
     c.tipo === 'corsa'
       ? [`${numero(c.km ?? 0)} km`, c.passoSecKm ? `${passo(c.passoSecKm)}/km` : '', durata(c.durataSec)]
       : [`${Math.round(c.durataSec / 60)} min`];
   if (c.bpmMedio) parti.push(`${c.bpmMedio} bpm`);
-  return parti.filter(Boolean).join(' · ');
+  return parti.filter(Boolean).join(', ');
 }
 
 /**

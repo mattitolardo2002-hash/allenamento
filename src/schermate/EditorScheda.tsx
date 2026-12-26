@@ -4,6 +4,7 @@ import { db } from '../dati/db';
 import type { Scheda, VoceScheda } from '../dati/tipi';
 import { vai } from '../navigazione';
 import { Conferma } from '../componenti/Finestra';
+import { IconChevronDown, IconChevronLeft, IconChevronUp, IconPlus } from '@tabler/icons-react';
 import { NOMI_TIPO, SceltaEsercizio } from '../componenti/SceltaEsercizio';
 
 // Cosa si sta scegliendo nella finestra degli esercizi.
@@ -96,7 +97,7 @@ export function EditorScheda({ id }: { id: string }) {
                   {es?.nome ?? 'Esercizio eliminato'}
                   <span className="testo-tenue piccolo">
                     {es && NOMI_TIPO[es.tipo]}
-                    {es?.perLato && ' · per lato'}
+                    {es?.perLato && ', per lato'}
                   </span>
                 </button>
               </div>
@@ -121,7 +122,7 @@ export function EditorScheda({ id }: { id: string }) {
                   className="pulsante-testo"
                   onClick={() => setScelta({ tipo: 'alternativa', indice: i })}
                 >
-                  + Alternativa
+                  Aggiungi un’alternativa
                 </button>
               )}
 
@@ -174,9 +175,7 @@ export function EditorScheda({ id }: { id: string }) {
                   disabled={i === 0}
                   onClick={() => spostaVoce(i, -1)}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M6 15l6-6 6 6" />
-                  </svg>
+                  <IconChevronUp size={20} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -185,9 +184,7 @@ export function EditorScheda({ id }: { id: string }) {
                   disabled={i === scheda.voci.length - 1}
                   onClick={() => spostaVoce(i, 1)}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
+                  <IconChevronDown size={20} aria-hidden="true" />
                 </button>
                 <button type="button" className="pulsante-testo pericolo" onClick={() => togliVoce(i)}>
                   Rimuovi
@@ -199,7 +196,8 @@ export function EditorScheda({ id }: { id: string }) {
       </ol>
 
       <button type="button" className="pulsante largo" onClick={() => setScelta({ tipo: 'aggiungi' })}>
-        + Aggiungi esercizio
+        <IconPlus size={18} aria-hidden="true" />
+        Aggiungi esercizio
       </button>
       <button type="button" className="pulsante largo pericolo-tenue" onClick={() => setEliminare(true)}>
         Elimina scheda
@@ -236,9 +234,7 @@ export function EditorScheda({ id }: { id: string }) {
 function Indietro() {
   return (
     <button type="button" className="pulsante-indietro" onClick={() => vai('schede')}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M15 6l-6 6 6 6" />
-      </svg>
+      <IconChevronLeft size={20} aria-hidden="true" />
       Schede
     </button>
   );

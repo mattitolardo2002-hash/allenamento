@@ -8,13 +8,12 @@ export interface Punto {
 }
 
 // Margini interni del grafico (spazio per le etichette degli assi).
-const M = { sopra: 12, destra: 12, sotto: 26, sinistra: 40 };
-const ALTEZZA = 220;
+const M = { sopra: 12, destra: 58, sotto: 26, sinistra: 40 };
 
 /**
  * Grafico nel tempo, disegnato a mano in SVG (niente librerie, funziona offline).
  * - `punti`: valori singoli, come pallini grigi;
- * - `linea`: andamento in evidenza (es. media mobile), come linea blu.
+ * - `linea`: andamento in evidenza (es. media mobile), come linea scura.
  * Toccando o passando sopra compare il dettaglio del giorno più vicino.
  */
 export function Grafico({
@@ -66,6 +65,8 @@ export function Grafico({
   const v1 = tacche[tacche.length - 1];
 
   const w = Math.max(larghezza, 200);
+  const largo = w > 520;
+  const ALTEZZA = largo ? 280 : 210;
   const x = (data: string) =>
     g1 === g0 ? (M.sinistra + w - M.destra) / 2 : M.sinistra + ((numeroGiorno(data) - g0) / (g1 - g0)) * (w - M.sinistra - M.destra);
   const y = (v: number) => {
@@ -86,6 +87,7 @@ export function Grafico({
 
   const sel = attivo !== null ? punti[attivo] : null;
   const selLinea = sel && linea?.find((p) => p.data === sel.data);
+  const fine = linea?.[linea.length - 1];
   const percorso = linea && percorsoMorbido(linea.map((p) => [x(p.data), y(p.valore)]));
 
   return (
@@ -122,15 +124,15 @@ export function Grafico({
               </text>
             </g>
           ))}
-          {/* Date di inizio e fine sull'asse orizzontale */}
-          <text className="asse" x={M.sinistra} y={ALTEZZA - 6} textAnchor="start">
-            {dataBreve(punti[0]?.data ?? tutti[0].data)}
-          </text>
-          {g1 !== g0 && (
-            <text className="asse" x={w - M.destra} y={ALTEZZA - 6} textAnchor="end">
-              {dataBreve(punti[punti.length - 1]?.data ?? tutti[tutti.length - 1].data)}
-            </text>
-          )}
+          {/* Date sull'asse orizzontale: inizio, fine e qualcuna in mezzo */}
+          {(g1 - g0 < 14 ? (g1 === g0 ? [0] : [0, 1]) : largo ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]).map((q) => {
+            const data = new Date(Math.round(g0 + (g1 - g0) * q) * 86_400_000).toISOString().slice(0, 10);
+            return (
+              <text key={q} className="asse" x={x(data)} y={ALTEZZA - 6} textAnchor={q === 0 ? 'start' : q === 1 ? 'end' : 'middle'}>
+                {dataBreve(data)}
+              </text>
+            );
+          })}
 
           {sel && <line className="mirino" x1={x(sel.data)} x2={x(sel.data)} y1={M.sopra} y2={ALTEZZA - M.sotto} />}
 
@@ -138,7 +140,7 @@ export function Grafico({
             <>
               <defs>
                 <linearGradient id={idSfumatura} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" style={{ stopColor: 'var(--colore-linea)', stopOpacity: 0.32 }} />
+                  <stop offset="0%" style={{ stopColor: 'var(--colore-linea)', stopOpacity: 0.16 }} />
                   <stop offset="100%" style={{ stopColor: 'var(--colore-linea)', stopOpacity: 0 }} />
                 </linearGradient>
               </defs>
@@ -148,10 +150,20 @@ export function Grafico({
               />
             </>
           )}
-          {punti.map((p) => (
+          {/* Una serie sola e fitta: basta la linea, i pallini la coprirebbero. */}
+          {(nomeLinea || punti.length <= 16 ? punti : []).map((p) => (
             <circle key={p.data} className="punto" cx={x(p.data)} cy={y(p.valore)} r={punti.length > 60 ? 2.5 : 4} />
           ))}
           {percorso && <path className="linea" d={percorso} />}
+          {/* Ultimo valore, scritto alla fine della linea */}
+          {fine && (
+            <>
+              <circle className="linea-attiva" cx={x(fine.data)} cy={y(fine.valore)} r={4.5} />
+              <text className="valore-finale" x={x(fine.data) + 10} y={y(fine.valore)} dominantBaseline="middle">
+                {formato(Math.round(fine.valore * 10) / 10)}
+              </text>
+            </>
+          )}
 
           {sel && (
             <>

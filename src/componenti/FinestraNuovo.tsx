@@ -4,12 +4,13 @@ import { IconChevronRight, IconPencilPlus, IconScale } from '@tabler/icons-react
 import { db } from '../dati/db';
 import type { Scheda, TipoCardio } from '../dati/tipi';
 import { iniziaAllenamento } from '../dati/allenamento';
-import { prossimaScheda, quandoFa, ultimaDellaScheda, ultimaFatta } from '../logica/rotazione';
+import { prossimaScheda, quandoFa, ultimaDellaScheda } from '../logica/rotazione';
 import { vai } from '../navigazione';
 import { Finestra } from './Finestra';
 import { AnteprimaScheda } from './AnteprimaScheda';
 import { FinestraCardio, NOMI_CARDIO, riassuntoCardio } from './ModuloCardio';
-import { ICONE_CARDIO, IconaNumero, IconaTinta, nomeGruppo } from './Icone';
+import { ICONE_CARDIO, IconaTinta, nomeGruppo } from './Icone';
+import { Disco } from './Dischi';
 
 /** Fa partire un allenamento (con una scheda, o libero) e apre la schermata in palestra. */
 export async function inizia(scheda: Scheda | null) {
@@ -44,7 +45,6 @@ export function FinestraNuovo({
   if (!schede || !sessioni || !esercizi || !cardio) return null;
 
   const prossima = prossimaScheda(schede, sessioni);
-  const ultima = ultimaFatta(schede, sessioni);
   // Ordine di rotazione a partire dalla prossima: 2, 3, 4, 1…
   const inizio = prossima ? schede.indexOf(prossima) : 0;
   const inOrdine = schede.map((_, i) => schede[(inizio + i) % schede.length]);
@@ -74,17 +74,14 @@ export function FinestraNuovo({
                   className={`riga-azione${eProssima ? ' evidenza' : ''}`}
                   onClick={() => apriAnteprima(s)}
                 >
-                  <IconaNumero
-                    n={schede.indexOf(s) + 1}
-                    tono={eProssima ? 'blu' : s.id === ultima?.schedaId ? 'verde' : 'grigio'}
-                  />
+                  <Disco indice={schede.indexOf(s)} misura={40} />
                   <span className="riga-azione-testo">
                     <strong>
                       {s.nome}
-                      {eProssima && <span className="pastiglia blu">prossimo</span>}
+                      {eProssima && <span className="pastiglia">prossimo</span>}
                     </strong>
                     <small>
-                      {[muscoli(s) || `${s.voci.length} esercizi`, fatta ? quandoFa(fatta.data) : 'mai fatto'].join(' · ')}
+                      {[muscoli(s) || `${s.voci.length} esercizi`, fatta ? quandoFa(fatta.data) : 'mai fatto'].join(', ')}
                     </small>
                   </span>
                   <IconChevronRight size={18} aria-hidden="true" />
@@ -101,7 +98,7 @@ export function FinestraNuovo({
                 inizia(null);
               }}
             >
-              <IconaTinta icona={IconPencilPlus} colore="#e9b44c" />
+              <IconaTinta icona={IconPencilPlus} />
               <span className="riga-azione-testo">
                 <strong>Allenamento libero</strong>
                 <small>Senza scheda: scegli gli esercizi al momento</small>
@@ -128,12 +125,12 @@ export function FinestraNuovo({
                         setNuovoCardio({ tipo: t });
                       }}
                     >
-                      <IconaTinta icona={ICONE_CARDIO[t].icona} colore={ICONE_CARDIO[t].colore} />
+                      <IconaTinta icona={ICONE_CARDIO[t].icona} />
                       <span className="riga-azione-testo">
                         <strong>{NOMI_CARDIO[t]}</strong>
                         <small>
                           {ultimaC
-                            ? `Ultima ${quandoFa(ultimaC.data)} · ${riassuntoCardio(ultimaC)}`
+                            ? `Ultima volta ${quandoFa(ultimaC.data)}: ${riassuntoCardio(ultimaC)}`
                             : t === 'corsa'
                               ? 'Km, passo e battito'
                               : 'Tempo e battito medio'}
@@ -153,7 +150,7 @@ export function FinestraNuovo({
                     vai('peso');
                   }}
                 >
-                  <IconaTinta icona={IconScale} colore="#a884f7" />
+                  <IconaTinta icona={IconScale} />
                   <span className="riga-azione-testo">
                     <strong>Pesata</strong>
                     <small>Segna il peso di oggi</small>

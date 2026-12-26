@@ -3,12 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../dati/db';
 import type { Esercizio, Sessione } from '../dati/tipi';
 import { dataLunga, leggiNumero, numero, orario } from '../logica/formato';
-import { serieInBreve, volume } from '../logica/storico';
+import { serieDiLavoro, serieInBreve, volume } from '../logica/storico';
 import { eRecord, miglioriPerEsercizio } from '../logica/record';
 import { vai } from '../navigazione';
 import { Conferma } from '../componenti/Finestra';
 import { apertoDalCalendario } from './Calendario';
-import { IconaEsercizio } from '../componenti/Icone';
+import { Disco, indiceScheda } from '../componenti/Dischi';
+import { IconChevronLeft, IconPencil, IconTrash, IconTrophy, IconX } from '@tabler/icons-react';
 
 /** Un allenamento passato: lettura, correzione ed eliminazione. */
 export function DettaglioSessione({ id }: { id: string }) {
@@ -16,10 +17,11 @@ export function DettaglioSessione({ id }: { id: string }) {
   const sessione = useLiveQuery(() => db.sessioni.get(id).then((s) => s ?? null), [id]);
   const esercizi = useLiveQuery(() => db.esercizi.toArray(), []);
   const tutte = useLiveQuery(() => db.sessioni.toArray(), []);
+  const schede = useLiveQuery(() => db.schede.orderBy('ordine').toArray(), []);
   const [modifica, setModifica] = useState(false);
   const [elimina, setElimina] = useState(false);
 
-  if (sessione === undefined || !esercizi) return null;
+  if (sessione === undefined || !esercizi || !schede) return null;
   if (sessione === null) {
     return (
       <>
@@ -32,7 +34,7 @@ export function DettaglioSessione({ id }: { id: string }) {
   }
 
   const tipo = (eid: string) => esercizi.find((e) => e.id === eid)?.tipo ?? 'carico';
-  // Migliori risultati prima di questo allenamento, per segnare i record (★).
+  // Migliori risultati prima di questo allenamento, per segnare i record.
   const precedenti = miglioriPerEsercizio((tutte ?? []).filter((s) => s.fine < sessione.fine));
 
   if (modifica) {
@@ -42,44 +44,51 @@ export function DettaglioSessione({ id }: { id: string }) {
   return (
     <>
       <Indietro />
-      <span className="sopratitolo">{dataLunga(sessione.data)}</span>
-      <h1 className="titolo-pagina">{sessione.schedaNome}</h1>
+      <header className="dettaglio-testa">
+        <Disco indice={indiceScheda(schede, sessione.schedaId)} misura={64} />
+        <div>
+          <h1 className="titolo-pagina">{sessione.schedaNome}</h1>
+          <p className="testo-tenue">
+            {dataLunga(sessione.data)}, dalle {orario(sessione.inizio)} alle {orario(sessione.fine)}
+          </p>
+        </div>
+      </header>
 
-      <dl className="riquadro cifre-sessione">
-        <div>
-          <dt>Durata</dt>
-          <dd>{sessione.durataMin} min</dd>
-          <span className="testo-tenue piccolo">
-            {orario(sessione.inizio)}–{orario(sessione.fine)}
-          </span>
-        </div>
-        <div>
-          <dt>Serie</dt>
-          <dd>{sessione.esercizi.reduce((t, e) => t + e.serie.filter((x) => !x.riscaldamento).length, 0)}</dd>
-          <span className="testo-tenue piccolo">{sessione.riscaldamentoFatto ? 'con riscaldamento' : ' '}</span>
-        </div>
-        <div>
-          <dt>RPE</dt>
-          <dd>{sessione.rpe ?? '—'}</dd>
-          <span className="testo-tenue piccolo">fatica percepita</span>
-        </div>
-      </dl>
+      <section className="riquadro">
+        <dl className="cifre quattro">
+          <div>
+            <dt>minuti</dt>
+            <dd>{sessione.durataMin}</dd>
+          </div>
+          <div>
+            <dt>serie</dt>
+            <dd>{serieDiLavoro(sessione)}</dd>
+          </div>
+          <div>
+            <dt>kg in tutto</dt>
+            <dd>{numero(Math.round(sessione.volumeKg))}</dd>
+          </div>
+          <div>
+            <dt>fatica (RPE)</dt>
+            <dd>{sessione.rpe ?? '–'}</dd>
+          </div>
+        </dl>
+        {sessione.riscaldamentoFatto && <p className="nota-settimana">Con riscaldamento.</p>}
+      </section>
 
-      <ul className="elenco-esercizi">
+      <ul className="elenco-esercizi passati">
         {sessione.esercizi.map((e, i) => {
           let n = 0;
           return (
             <li key={i} className="riquadro esercizio-passato">
-              <div className="esercizio-passato-testa">
-                <IconaEsercizio nome={e.nome} misura={34} />
-                <h2>{e.nome}</h2>
-              </div>
+              <h2>{e.nome}</h2>
               <ol className="serie-passate">
                 {e.serie.map((s, j) => {
+                  if (!s.riscaldamento) n++;
                   const record = !s.riscaldamento && eRecord(s, precedenti.get(e.esercizioId));
                   return (
                     <li key={j} className={s.riscaldamento ? 'riscaldamento' : record ? 'record' : ''}>
-                      <span className="numero-serie">{s.riscaldamento ? 'R' : record ? '★' : ++n}</span>
+                      <span className="numero-serie">{s.riscaldamento ? 'R' : record ? <IconTrophy size={16} stroke={2} aria-label="Record" /> : n}</span>
                       <span>{serieInBreve(s, tipo(e.esercizioId))}</span>
                     </li>
                   );
@@ -97,12 +106,16 @@ export function DettaglioSessione({ id }: { id: string }) {
         </section>
       )}
 
-      <button type="button" className="pulsante largo" onClick={() => setModifica(true)}>
-        Modifica
-      </button>
-      <button type="button" className="pulsante largo pericolo-tenue" onClick={() => setElimina(true)}>
-        Elimina allenamento
-      </button>
+      <div className="fila-pulsanti">
+        <button type="button" className="pulsante" onClick={() => setModifica(true)}>
+          <IconPencil size={18} aria-hidden="true" />
+          Modifica
+        </button>
+        <button type="button" className="pulsante pericolo-tenue" onClick={() => setElimina(true)}>
+          <IconTrash size={18} aria-hidden="true" />
+          Elimina
+        </button>
+      </div>
 
       <Conferma
         aperta={elimina}
@@ -188,8 +201,8 @@ function ModificaSessione({
   };
 
   return (
-    <>
-      <h1 className="titolo-pagina">Modifica</h1>
+    <div className="stretta">
+      <h1 className="titolo-pagina">Modifica allenamento</h1>
 
       <label className="campo-etichettato">
         <span>Data</span>
@@ -237,9 +250,7 @@ function ModificaSessione({
                       aria-label={`Togli serie ${si + 1}`}
                       onClick={() => togliSerie(ei, si)}
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M7 7l10 10M17 7L7 17" />
-                      </svg>
+                      <IconX size={20} aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -252,7 +263,7 @@ function ModificaSessione({
 
       <div className="modulo spazio-sopra">
         <div className="campo-etichettato">
-          <span>RPE</span>
+          <span>Fatica percepita (RPE)</span>
           <div className="griglia-rpe">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <button
@@ -287,11 +298,11 @@ function ModificaSessione({
           Salva
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
-/** Torna da dove si è arrivati: il calendario oppure la home di Allenati. */
+/** Torna da dove si è arrivati: il calendario oppure Oggi. */
 function torna() {
   if (apertoDalCalendario) vai('allenati', 'calendario');
   else vai('allenati');
@@ -300,10 +311,8 @@ function torna() {
 function Indietro() {
   return (
     <button type="button" className="pulsante-indietro" onClick={torna}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M15 6l-6 6 6 6" />
-      </svg>
-      {apertoDalCalendario ? 'Calendario' : 'Allenati'}
+      <IconChevronLeft size={20} aria-hidden="true" />
+      {apertoDalCalendario ? 'Storico' : 'Oggi'}
     </button>
   );
 }

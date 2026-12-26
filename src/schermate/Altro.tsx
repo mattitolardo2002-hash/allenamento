@@ -7,20 +7,27 @@ import { consegnaFile, preparaEsportazione, segnaEsportati, type Backup } from '
 import { importaBackup, leggiBackup } from '../dati/importazione';
 import { dataBreve, dataLocale } from '../logica/formato';
 import { numeroGiorno } from '../logica/peso';
+import { IconPlus, IconX } from '@tabler/icons-react';
 import { Conferma, Finestra } from '../componenti/Finestra';
 import { ModuloEsercizio, NOMI_TIPO, semplifica } from '../componenti/SceltaEsercizio';
 
-// Sezione Altro: backup, esportazione per Notion, importazione ed esercizi.
+// Sezione Impostazioni: backup, esportazione per Notion, importazione ed esercizi.
 export function Altro() {
   return (
     <>
-      <h1 className="titolo-pagina">Altro</h1>
-      <StatoBackup />
-      <Obiettivo />
-      <Esporta />
-      <Importa />
-      <GestioneEsercizi />
-      <p className="testo-tenue piccolo centrato spazio-sopra">Allenamento · versione {__VERSIONE__}</p>
+      <h1 className="titolo-pagina">Impostazioni</h1>
+      <div className="colonne pari">
+        <div className="colonna">
+          <StatoBackup />
+          <Obiettivo />
+          <Esporta />
+          <Importa />
+        </div>
+        <div className="colonna">
+          <GestioneEsercizi />
+        </div>
+      </div>
+      <p className="testo-tenue piccolo centrato spazio-sopra">Allenamento, versione {__VERSIONE__}</p>
     </>
   );
 }
@@ -44,7 +51,7 @@ function StatoBackup() {
       <span className="scheda-nome">
         {ultimo === null
           ? 'Mai fatto'
-          : `${dataBreve(dataLocale(new Date(ultimo)))} · ${giorni === 0 ? 'oggi' : giorni === 1 ? 'ieri' : `${giorni} giorni fa`}`}
+          : `${dataBreve(dataLocale(new Date(ultimo)))}, ${giorni === 0 ? 'oggi' : giorni === 1 ? 'ieri' : `${giorni} giorni fa`}`}
       </span>
       <p className="testo-tenue piccolo">
         I dati esistono solo su questo dispositivo. Esporta il file JSON almeno una volta a settimana e salvalo in File
@@ -55,7 +62,7 @@ function StatoBackup() {
   );
 }
 
-/** Obiettivi settimanali (pesi e cardio), usati per gli anelli nella home. */
+/** Obiettivi settimanali (pesi e cardio), mostrati in Oggi. */
 function Obiettivo() {
   const pesi = useLiveQuery(() => leggiObiettivo('obiettivoSettimanale', PREDEFINITI.pesi), []);
   const cardio = useLiveQuery(() => leggiObiettivo('obiettivoCardio', PREDEFINITI.cardio), []);
@@ -93,7 +100,7 @@ function RigaObiettivo({
     <div className="obiettivo">
       <span>
         {etichetta}
-        <small className="testo-tenue">{valore === 0 ? 'Nessun obiettivo: non compare nella home' : 'a settimana'}</small>
+        <small className="testo-tenue">{valore === 0 ? 'Nessun obiettivo: non compare in Oggi' : 'a settimana'}</small>
       </span>
       <div className="contatore">
         <button type="button" aria-label="Uno in meno" disabled={valore <= 0} onClick={() => onCambia(valore - 1)}>
@@ -133,7 +140,7 @@ function Esporta() {
             Tutto
           </button>
         </div>
-        <p className="testo-tenue piccolo senza-margine-p">
+        <p className="testo-tenue piccolo">
           {n === null
             ? '…'
             : vuota
@@ -155,7 +162,7 @@ function Esporta() {
         >
           Esporta
         </button>
-        {esito && <p className="testo-tenue piccolo senza-margine-p">{esito}</p>}
+        {esito && <p className="testo-tenue piccolo">{esito}</p>}
       </section>
 
       <Finestra aperta={chiediConferma} titolo="Hai salvato i file?" onChiudi={() => setChiediConferma(false)}>
@@ -208,8 +215,8 @@ function Importa() {
     <>
       <h2 className="titolo-sezione">Importa backup</h2>
       <section className="riquadro modulo">
-        <p className="testo-tenue piccolo senza-margine-p">
-          Ripristina da un file JSON esportato da questa app, ad esempio per passare i dati dall’iPhone al Mac.
+        <p className="testo-tenue piccolo">
+          Ripristina da un file JSON esportato da questa app, ad esempio per passare i dati dall’iPhone al computer.
         </p>
         <button type="button" className="pulsante" onClick={() => input.current?.click()}>
           Scegli file JSON…
@@ -233,7 +240,7 @@ function Importa() {
           }}
         />
         {errore && <p className="errore">{errore}</p>}
-        {esito && <p className="testo-tenue piccolo senza-margine-p">{esito}</p>}
+        {esito && <p className="testo-tenue piccolo">{esito}</p>}
       </section>
 
       <Finestra aperta={backup !== null && !sostituisci} titolo="Importa backup" onChiudi={() => setBackup(null)}>
@@ -306,7 +313,7 @@ function GestioneEsercizi() {
                 <span>{e.nome}</span>
                 <span className="testo-tenue piccolo">
                   {NOMI_TIPO[e.tipo]}
-                  {e.perLato && ' · per lato'} ·{' '}
+                  {e.perLato && ', per lato'},{' '}
                   {libero ? 'mai usato' : `${u.schede} schede, ${u.sedute} sedute`}
                 </span>
               </button>
@@ -317,9 +324,7 @@ function GestioneEsercizi() {
                   aria-label={`Elimina ${e.nome}`}
                   onClick={() => setDaEliminare(e)}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M7 7l10 10M17 7L7 17" />
-                  </svg>
+                  <IconX size={18} aria-hidden="true" />
                 </button>
               )}
             </li>
@@ -331,10 +336,11 @@ function GestioneEsercizi() {
         className="pulsante largo"
         onClick={() => setInModifica({ id: '', nome: '', tipo: 'carico', perLato: false })}
       >
-        + Nuovo esercizio
+        <IconPlus size={18} aria-hidden="true" />
+        Nuovo esercizio
       </button>
       <p className="testo-tenue piccolo">
-        Un esercizio nuovo non deve per forza stare in una scheda: lo trovi anche in “+ Aggiungi esercizio” durante
+        Un esercizio nuovo non deve per forza stare in una scheda: lo trovi anche in “Aggiungi esercizio” durante
         l’allenamento. Tocca un esercizio per cambiarne nome o tipo (vale ovunque, storico compreso). Si possono
         eliminare solo quelli mai usati.
       </p>

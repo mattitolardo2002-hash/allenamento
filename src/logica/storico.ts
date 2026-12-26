@@ -39,10 +39,14 @@ export function serieUltimaVolta(u: UltimaVolta, tipo: Esercizio['tipo']): strin
   return serie + unita;
 }
 
-/** "Ultima volta · Allenamento 1, 28 ott: 60×10, 60×9, 60×8". */
+/** "Ultima volta (Allenamento 1, 28 ott): 60×10, 60×9, 60×8". */
 export function testoUltimaVolta(u: UltimaVolta, tipo: Esercizio['tipo']): string {
-  return `Ultima volta · ${u.schedaNome}, ${dataBreve(u.data)}: ${serieUltimaVolta(u, tipo)}`;
+  return `Ultima volta (${u.schedaNome}, ${dataBreve(u.data)}): ${serieUltimaVolta(u, tipo)}`;
 }
+
+/** Quante serie di lavoro (senza riscaldamento) in un allenamento. */
+export const serieDiLavoro = (s: Sessione): number =>
+  s.esercizi.reduce((t, e) => t + e.serie.filter((x) => !x.riscaldamento).length, 0);
 
 /** Volume = somma di kg × ripetizioni delle serie di lavoro. */
 export function volume(serie: SerieSvolta[]): number {

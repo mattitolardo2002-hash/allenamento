@@ -91,3 +91,10 @@ export function passo(secondiKm: number): string {
   const s = Math.round(secondiKm);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** 75 → "1 h 15", 40 → "40 min". */
+export function tempoBreve(minuti: number): string {
+  if (minuti < 60) return `${minuti} min`;
+  const resto = minuti % 60;
+  return `${Math.floor(minuti / 60)} h${resto ? ` ${String(resto).padStart(2, '0')}` : ''}`;
+}

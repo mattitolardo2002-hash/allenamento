@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
 // Le sezioni dell'app. Quelle con `inBarra` compaiono nella barra in basso
-// (due a sinistra e due a destra del "+"); le schede si aprono da Allenati.
+// (due a sinistra e due a destra del "+"); le schede si aprono da Oggi.
 export const SEZIONI = [
-  { id: 'allenati', etichetta: 'Allenati', inBarra: true },
+  { id: 'allenati', etichetta: 'Oggi', inBarra: true },
   { id: 'progressi', etichetta: 'Progressi', inBarra: true },
   { id: 'peso', etichetta: 'Peso', inBarra: true },
-  { id: 'altro', etichetta: 'Altro', inBarra: true },
+  { id: 'altro', etichetta: 'Impostazioni', inBarra: true },
   { id: 'schede', etichetta: 'Schede', inBarra: false },
 ] as const;
 

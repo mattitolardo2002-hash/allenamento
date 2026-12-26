@@ -40,10 +40,21 @@ export function eRecord(serie: { kg: number; rip: number }, migliori?: Migliori)
   return migliori.rip > 0 && serie.rip > migliori.rip;
 }
 
-/** Quanti esercizi hanno segnato un record in una sessione (rispetto a quelle precedenti). */
-export function recordDellaSessione(sessione: Sessione, tutte: Sessione[]): number {
-  const precedenti = miglioriPerEsercizio(tutte.filter((s) => s.fine < sessione.fine));
-  return sessione.esercizi.filter((e) =>
-    e.serie.some((x) => !x.riscaldamento && eRecord(x, precedenti.get(e.esercizioId))),
-  ).length;
+/** Quanti esercizi hanno segnato un record in ogni allenamento (id → numero), rispetto ai precedenti. */
+export function recordPerSessione(sessioni: Sessione[]): Map<string, number> {
+  const migliori = new Map<string, Migliori>();
+  const esito = new Map<string, number>();
+  for (const s of [...sessioni].sort((a, b) => a.fine.localeCompare(b.fine))) {
+    const diLavoro = s.esercizi.map((e) => ({ id: e.esercizioId, serie: e.serie.filter((x) => !x.riscaldamento) }));
+    esito.set(s.id, diLavoro.filter((e) => e.serie.some((x) => eRecord(x, migliori.get(e.id)))).length);
+    for (const e of diLavoro) {
+      const m = migliori.get(e.id) ?? { e1rm: 0, rip: 0 };
+      for (const x of e.serie) {
+        if (x.kg > 0) m.e1rm = Math.max(m.e1rm, epley(x.kg, x.rip));
+        else m.rip = Math.max(m.rip, x.rip);
+      }
+      migliori.set(e.id, m);
+    }
+  }
+  return esito;
 }

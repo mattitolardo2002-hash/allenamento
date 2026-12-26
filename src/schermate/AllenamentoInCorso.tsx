@@ -7,10 +7,11 @@ import { durata, leggiNumero, numero } from '../logica/formato';
 import { testoUltimaVolta, ultimeVolte, type UltimaVolta } from '../logica/storico';
 import { eRecord, miglioriPerEsercizio, type Migliori } from '../logica/record';
 import { vai } from '../navigazione';
+import { IconArrowsExchange, IconCheck, IconChevronLeft, IconDots, IconMinus, IconPlus, IconTrophy } from '@tabler/icons-react';
 import { PREFISSO_FINE } from './Allenati';
+import { Bilanciere, indiceScheda, stileScheda } from '../componenti/Dischi';
 import { Conferma, Finestra } from '../componenti/Finestra';
 import { NOMI_TIPO, SceltaEsercizio } from '../componenti/SceltaEsercizio';
-import { IconaEsercizio } from '../componenti/Icone';
 import { avviaRecupero, BarraRecupero, fermaRecupero } from '../componenti/Recupero';
 
 /**
@@ -21,6 +22,7 @@ export function AllenamentoInCorso() {
   const [bozza, setBozza] = useState<Bozza | null | undefined>(undefined);
   const esercizi = useLiveQuery(() => db.esercizi.toArray(), []);
   const sessioni = useLiveQuery(() => db.sessioni.toArray(), []);
+  const schede = useLiveQuery(() => db.schede.orderBy('ordine').toArray(), []);
   const [errori, setErrori] = useState<Record<number, string>>({});
   const [aggiungi, setAggiungi] = useState(false);
   const [termina, setTermina] = useState(false);
@@ -54,7 +56,7 @@ export function AllenamentoInCorso() {
     );
   }, [attivo]);
 
-  if (bozza === undefined || !esercizi || !sessioni) return null;
+  if (bozza === undefined || !esercizi || !sessioni || !schede) return null;
   if (bozza === null) {
     return (
       <>
@@ -63,7 +65,7 @@ export function AllenamentoInCorso() {
           <p>Nessun allenamento in corso.</p>
         </section>
         <button type="button" className="pulsante largo" onClick={() => vai('allenati')}>
-          Torna ad Allenati
+          Torna a Oggi
         </button>
       </>
     );
@@ -119,9 +121,8 @@ export function AllenamentoInCorso() {
 
   const svolti = eserciziSvolti(bozza, nomi);
   const serieFatte = svolti.reduce((tot, e) => tot + e.serie.length, 0);
-  // Avanzamento: serie di lavoro confermate su quelle previste.
+  // Serie di lavoro previste (quelle confermate caricano il bilanciere).
   const lavoro = bozza.esercizi.flatMap((e) => e.serie.filter((s) => !s.riscaldamento));
-  const avanzamento = lavoro.length ? lavoro.filter((s) => s.fatta).length / lavoro.length : 0;
   // Record battuti oggi (esercizi con almeno una serie da record).
   const recordOggi = bozza.esercizi.filter((e) =>
     e.serie.some((s) => s.fatta && !s.riscaldamento && eRecord(serieNumerica(s), migliori.get(e.esercizioId))),
@@ -134,42 +135,43 @@ export function AllenamentoInCorso() {
   const altMenu = eMenu?.alternativaId ? anagrafica.get(eMenu.alternativaId) : undefined;
 
   return (
-    <>
+    <div style={{ ...stileScheda(indiceScheda(schede, bozza.schedaId)), display: 'contents' }}>
       <header className="testata-allenamento">
-        <button type="button" className="pulsante-icona" aria-label="Torna ad Allenati" onClick={() => vai('allenati')}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
-        <div className="testata-centro">
-          <h1>
-            {bozza.schedaNome}
-            {attivo !== null && ` · ${attivo + 1} di ${bozza.esercizi.length}`}
-          </h1>
-          <p className="testata-dati">
-            <Cronometro inizio={bozza.inizio} />
-            {recordOggi > 0 && <span className="testo-record">★ {recordOggi}</span>}
-          </p>
+        <div className="testata-campo">
+          <div className="testata-riga">
+            <button type="button" className="pulsante-icona" aria-label="Torna a Oggi" onClick={() => vai('allenati')}>
+              <IconChevronLeft size={24} stroke={2} aria-hidden="true" />
+            </button>
+            <h1>{bozza.schedaNome}</h1>
+            <button type="button" className="testata-fine" onClick={() => setTermina(true)}>
+              Fine
+            </button>
+          </div>
+          <div className="testata-numeri">
+            <b>
+              <Cronometro inizio={bozza.inizio} />
+            </b>
+            {recordOggi > 0 && (
+              <span>
+                <IconTrophy size={18} stroke={2} aria-hidden="true" />
+                {recordOggi} record
+              </span>
+            )}
+            <span>
+              <b>
+                {lavoroFatte}
+                <small>/{lavoro.length}</small>
+              </b>
+              serie
+            </span>
+          </div>
         </div>
-        <div className="testata-destra">
-          <span className="testata-serie">
-            {lavoroFatte}
-            <small>/{lavoro.length} serie</small>
-          </span>
-          <button type="button" className="pulsante-testo" onClick={() => setTermina(true)}>
-            Fine ›
-          </button>
-        </div>
-        <div
-          className="barra-avanzamento"
-          role="progressbar"
-          aria-label="Serie completate"
-          aria-valuenow={Math.round(avanzamento * 100)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <i style={{ width: `${avanzamento * 100}%` }} />
-        </div>
+        <Bilanciere
+          esercizi={bozza.esercizi.map((e) => {
+            const serie = e.serie.filter((s) => !s.riscaldamento);
+            return { fatte: serie.filter((s) => s.fatta).length, totale: serie.length };
+          })}
+        />
       </header>
 
       <label className="riquadro interruttore riscaldamento">
@@ -183,8 +185,8 @@ export function AllenamentoInCorso() {
 
       {attivo === null && bozza.esercizi.length > 0 && (
         <section className="riquadro tutto-fatto">
-          <span className="etichetta-sopra">Tutto fatto</span>
-          <p>Hai completato tutti gli esercizi. Premi “Fine” per salvare.</p>
+          <h2 className="scheda-nome">Bilanciere pieno</h2>
+          <p className="testo-tenue">Hai completato tutti gli esercizi: salva l’allenamento.</p>
           <button type="button" className="pulsante primario largo" onClick={() => setTermina(true)}>
             Fine allenamento
           </button>
@@ -210,10 +212,10 @@ export function AllenamentoInCorso() {
                   onClick={() => setScelto(ei)}
                 >
                   <span className="riga-esercizio-segno" aria-hidden="true">
-                    {finito ? '✓' : ei + 1}
+                    {finito ? <IconCheck size={16} stroke={3} /> : ei + 1}
                   </span>
                   <span className="riga-esercizio-nome">
-                    {ei === poi && <b>Poi · </b>}
+                    {ei === poi && <b>Poi: </b>}
                     {es?.nome ?? '?'}
                   </span>
                   <span className="riga-esercizio-dati">{riassunto(e, es?.tipo ?? 'carico', fatte)}</span>
@@ -226,7 +228,6 @@ export function AllenamentoInCorso() {
             <li key={ei} id={`esercizio-${ei}`} className="riquadro esercizio attivo">
               <div className="esercizio-testa">
                 <div className="esercizio-titolo">
-                  <IconaEsercizio nome={es?.nome ?? ''} />
                   <h2>{es?.nome ?? '?'}</h2>
                   <span className="conteggio">
                     {fatte}/{diLavoro.length}
@@ -237,20 +238,18 @@ export function AllenamentoInCorso() {
                     aria-label={`Altre azioni per ${es?.nome ?? 'l’esercizio'}`}
                     onClick={() => setMenu(ei)}
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3" />
-                    </svg>
+                    <IconDots size={24} stroke={2} aria-hidden="true" />
                   </button>
                 </div>
                 <p className="testo-tenue piccolo">
                   {[
-                    e.obiettivo && `${e.obiettivo.serie}×${e.obiettivo.rip || '—'}`,
+                    e.obiettivo && `${e.obiettivo.serie} × ${e.obiettivo.rip || 'max'}`,
                     e.obiettivo?.nota,
                     es && es.tipo !== 'carico' && NOMI_TIPO[es.tipo],
                     es?.perLato && 'kg e rip per lato',
                   ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                 </p>
                 <p className="ultima-volta">
                   {ultima && es ? testoUltimaVolta(ultima, es.tipo) : 'Prima volta: nessun dato precedente'}
@@ -263,7 +262,8 @@ export function AllenamentoInCorso() {
                       cambiaEsercizio(ei, (x) => ({ ...x, esercizioId: alt.id, alternativaId: x.esercizioId }))
                     }
                   >
-                    ⇄ Fai invece {alt.nome}
+                    <IconArrowsExchange size={18} aria-hidden="true" />
+                    Fai invece {alt.nome}
                   </button>
                 )}
               </div>
@@ -285,7 +285,8 @@ export function AllenamentoInCorso() {
       </ol>
 
       <button type="button" className="pulsante largo" onClick={() => setAggiungi(true)}>
-        + Aggiungi esercizio
+        <IconPlus size={18} aria-hidden="true" />
+        Aggiungi esercizio
       </button>
       <button type="button" className="pulsante largo pericolo-tenue" onClick={() => setAnnulla(true)}>
         Annulla allenamento
@@ -302,7 +303,8 @@ export function AllenamentoInCorso() {
                 setMenu(null);
               }}
             >
-              + Aggiungi una serie
+              <IconPlus size={18} aria-hidden="true" />
+              Aggiungi una serie
             </button>
             <button
               type="button"
@@ -317,7 +319,8 @@ export function AllenamentoInCorso() {
                 setMenu(null);
               }}
             >
-              − Togli una serie
+              <IconMinus size={18} aria-hidden="true" />
+              Togli una serie
             </button>
             <button
               type="button"
@@ -333,7 +336,8 @@ export function AllenamentoInCorso() {
                 setMenu(null);
               }}
             >
-              + Serie di riscaldamento
+              <IconPlus size={18} aria-hidden="true" />
+              Serie di riscaldamento
             </button>
             {altMenu && (
               <button
@@ -344,7 +348,8 @@ export function AllenamentoInCorso() {
                   setMenu(null);
                 }}
               >
-                ⇄ Fai invece {altMenu.nome}
+                <IconArrowsExchange size={18} aria-hidden="true" />
+                Fai invece {altMenu.nome}
               </button>
             )}
             <button
@@ -418,7 +423,7 @@ export function AllenamentoInCorso() {
           setScelto(null);
         }}
       />
-    </>
+    </div>
   );
 }
 
@@ -438,11 +443,11 @@ function esercizioAttivo(bozza: Bozza, scelto: number | null): number | null {
 /** Testo a destra delle righe compatte: cosa prevede, oppure cosa hai fatto. */
 function riassunto(e: EsercizioBozza, tipo: Esercizio['tipo'], fatte: number): string {
   const lavoro = e.serie.filter((s) => !s.riscaldamento);
-  if (fatte === 0) return e.obiettivo ? `${e.obiettivo.serie}×${e.obiettivo.rip || '—'}` : `${lavoro.length} serie`;
+  if (fatte === 0) return e.obiettivo ? `${e.obiettivo.serie} × ${e.obiettivo.rip || 'max'}` : `${lavoro.length} serie`;
   const confermate = lavoro.filter((s) => s.fatta);
   const kg = Math.max(...confermate.map((s) => leggiNumero(s.kg) ?? 0));
   const testo = fatte < lavoro.length ? `${fatte}/${lavoro.length} serie` : `${fatte} serie`;
-  return tipo !== 'corpo' && kg > 0 ? `${testo} · ${tipo === 'zavorra' ? '+' : ''}${numero(kg)} kg` : testo;
+  return tipo !== 'corpo' && kg > 0 ? `${testo}, ${tipo === 'zavorra' ? '+' : ''}${numero(kg)} kg` : testo;
 }
 
 /**
@@ -489,7 +494,7 @@ function TabellaSerie({
   return (
     <div className={`tabella-serie${conKg ? '' : ' senza-kg'}`}>
       <div className="riga-serie intestazione">
-        <span aria-label="Serie">#</span>
+        <span aria-label="Serie"></span>
         {conKg && <span>{tipo === 'zavorra' ? 'Zavorra' : perLato ? 'Kg/lato' : 'Kg'}</span>}
         <span>Rip</span>
         <span />
@@ -497,12 +502,12 @@ function TabellaSerie({
       {esercizio.serie.map((s, si) => {
         if (!s.riscaldamento) numeroLavoro++;
         const consiglio = suggerimento(esercizio, si, ultima);
-        // Serie confermata che batte il meglio di sempre: la segnamo con una stella.
+        // Serie confermata che batte il meglio di sempre: la segnamo con una coppa.
         const record = s.fatta && !s.riscaldamento && eRecord(serieNumerica(s), migliori);
         return (
           <div key={si} className={`riga-serie${s.fatta ? ' fatta' : ''}${record ? ' record' : ''}`}>
             <span className="numero-serie" title={record ? 'Nuovo record' : undefined}>
-              {record ? '★' : s.riscaldamento ? 'R' : numeroLavoro}
+              {record ? <IconTrophy size={19} stroke={2} aria-label="Record" /> : s.riscaldamento ? 'R' : numeroLavoro}
             </span>
             {conKg && (
               <CampoPasso
@@ -631,17 +636,16 @@ function FinestraTermina({
     <Finestra aperta={aperta} titolo="Termina allenamento" onChiudi={onChiudi}>
       {serieFatte === 0 ? (
         <p className="errore">
-          Nessuna serie confermata: non c’è niente da salvare. Conferma almeno una serie con ✓, oppure annulla
+          Nessuna serie confermata: non c’è niente da salvare. Conferma almeno una serie, oppure annulla
           l’allenamento.
         </p>
       ) : (
         <p className="testo-tenue">
           {serieFatte === 1 ? '1 serie confermata' : `${serieFatte} serie confermate`}
           {record > 0 && (
-            <span className="testo-record">
-              {' '}
-              · ★ {record === 1 ? 'nuovo record' : `${record} nuovi record`}
-            </span>
+            <>
+              , <strong className="testo-record">{record === 1 ? 'un nuovo record' : `${record} nuovi record`}</strong>
+            </>
           )}
           . Si salvano solo le serie confermate.
         </p>

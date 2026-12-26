@@ -4,18 +4,18 @@ Web app personale per registrare gli allenamenti in palestra (pesi e corpo liber
 
 ## Cosa fa
 
-- **Allenati**: scheda proposta per oggi, anelli degli obiettivi settimanali (pesi e cardio), storico. Durante l'allenamento: kg e ripetizioni per ogni serie, "ultima volta" in grigio, record personali (★). Se chiudi l'app a metà, alla riapertura ritrovi tutto.
+- **Oggi**: scheda proposta, obiettivi settimanali (pesi e cardio), storico. Durante l'allenamento: kg e ripetizioni per ogni serie, "ultima volta" in grigio, record personali. Se chiudi l'app a metà, alla riapertura ritrovi tutto.
 - **Cardio**: cyclette (tempo, battito medio) e corsa (km, passo, battito medio/minimo/massimo).
 - **Peso**: una pesata al giorno, media mobile a 7 giorni, grafico.
 - **Progressi**: per ogni esercizio 1RM stimato (Epley) o ripetizioni; per il cardio passo, km, tempo e battito. Record e sedute.
 - **Schede**: crei e modifichi le schede quando vuoi, senza toccare il codice.
-- **Altro**: obiettivi, esportazione (JSON + CSV, per Notion), importazione backup, elenco esercizi.
+- **Impostazioni**: obiettivi, esportazione (JSON + CSV, per Notion), importazione backup, elenco esercizi.
 
 ## Dove stanno i dati
 
-Solo sul dispositivo, nel database del browser (IndexedDB). Niente server, niente account. iPhone e Mac hanno **archivi separati**: per passare i dati da uno all'altro usa *Altro → Esporta* e poi *Importa backup*.
+Solo sul dispositivo, nel database del browser (IndexedDB). Niente server, niente account. iPhone e Mac hanno **archivi separati**: per passare i dati da uno all'altro usa *Impostazioni → Esporta* e poi *Importa backup*.
 
-> Fai un backup (Altro → Esporta → salva in File/iCloud) almeno una volta a settimana: se perdi o resetti il telefono, è l'unico modo per recuperare i dati.
+> Fai un backup (Impostazioni → Esporta → salva in File/iCloud) almeno una volta a settimana: se perdi o resetti il telefono, è l'unico modo per recuperare i dati.
 
 ## Avviarla sul Mac (per provarla o modificarla)
 
@@ -70,7 +70,7 @@ Quando pubblichi una nuova versione, l'app si aggiorna da sola alla riapertura (
 src/
   dati/        database (Dexie/IndexedDB), schede iniziali, esportazione e importazione
   logica/      calcoli: formati italiani, 1RM, media mobile, settimane, record
-  schermate/   Allenati, Allenamento in corso, Peso, Progressi, Schede, Altro
+  schermate/   Allenati, Allenamento in corso, Peso, Progressi, Schede, Altro (Impostazioni)
   componenti/  finestre, grafico, scelta esercizi, modulo cardio, barra in basso
   stile.css    tutti i colori e gli stili (le variabili in cima cambiano l'aspetto)
 public/        icone dell'app
@@ -81,7 +81,7 @@ Tecnologie: React + TypeScript + Vite, `vite-plugin-pwa` per l'installazione e l
 
 ## Esportazione per Notion
 
-*Altro → Esporta* produce:
+*Impostazioni → Esporta* produce:
 
 - `allenamento-AAAA-MM-GG.json`: tutto (esercizi, schede, allenamenti, pesate, cardio). Serve anche come backup.
 - `allenamento-serie-….csv`: una riga per serie (data, scheda, esercizio, n° serie, kg, rip, riscaldamento, durata, RPE, note).

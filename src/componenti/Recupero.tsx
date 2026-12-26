@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { IconStopwatch } from '@tabler/icons-react';
 import { durata } from '../logica/formato';
 
 // Timer di recupero tra una serie e l'altra.
@@ -118,10 +119,7 @@ export function BarraRecupero() {
   if (fine === null || restante < -AVVISO_MS / 1000) {
     return (
       <button type="button" className="avvia-recupero" onClick={() => avviaRecupero(totale)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="13" r="8" />
-          <path d="M12 9v4l2.5 2.5M9.5 2.5h5" />
-        </svg>
+        <IconStopwatch size={21} stroke={1.8} aria-hidden="true" />
         Recupero {durata(totale)}
       </button>
     );
@@ -132,7 +130,7 @@ export function BarraRecupero() {
   const quota = finito ? 1 : Math.min(1, Math.max(0, restante / totale));
 
   return (
-    <div className={`barra-recupero${finito ? ' finito' : ''}`} role="timer" aria-live={finito ? 'assertive' : 'off'}>
+    <div className={`barra-recupero scuro${finito ? ' finito' : ''}`} role="timer" aria-live={finito ? 'assertive' : 'off'}>
       <svg className="anello-recupero" viewBox="0 0 50 50" aria-hidden="true">
         <circle cx="25" cy="25" r={r} className="anello-fondo" />
         <circle

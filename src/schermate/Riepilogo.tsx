@@ -1,24 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { IconArrowRight, IconCircleCheck, IconStar, IconTrophy } from '@tabler/icons-react';
+import { IconTrophy } from '@tabler/icons-react';
 import { db } from '../dati/db';
-import type { Esercizio, Sessione } from '../dati/tipi';
+import type { Esercizio } from '../dati/tipi';
 import { dataLunga, numero } from '../logica/formato';
 import { eRecord, miglioriPerEsercizio } from '../logica/record';
 import { epley } from '../logica/progressi';
 import { prossimaScheda } from '../logica/rotazione';
-import { serieInBreve } from '../logica/storico';
+import { serieDiLavoro, serieInBreve } from '../logica/storico';
 import { vai } from '../navigazione';
-import { IconaEsercizio, IconaTinta } from '../componenti/Icone';
+import { Disco, Piatto, indiceScheda, stileScheda } from '../componenti/Dischi';
 import { PREFISSO_SESSIONE } from './Allenati';
 import { segnaRitorno } from './Calendario';
 
-const serieDiLavoro = (s: Sessione) =>
-  s.esercizi.reduce((t, e) => t + e.serie.filter((x) => !x.riscaldamento).length, 0);
-
-/** 8420 → { valore: "8,4", unita: "t" }; 640 → { valore: "640", unita: "kg" }. */
+/** 8420 → { valore: "8,4", unita: "tonnellate" }; 640 → { valore: "640", unita: "kg" }. */
 function pesoTotale(kg: number) {
   return kg >= 1000
-    ? { valore: numero(Math.round(kg / 100) / 10), unita: 't' }
+    ? { valore: numero(Math.round(kg / 100) / 10), unita: 'tonnellate' }
     : { valore: numero(Math.round(kg)), unita: 'kg' };
 }
 
@@ -41,7 +38,7 @@ export function Riepilogo({ id }: { id: string }) {
           <p>Questo allenamento non esiste più.</p>
         </section>
         <button type="button" className="pulsante largo" onClick={() => vai('allenati')}>
-          Torna ad Allenati
+          Torna a Oggi
         </button>
       </>
     );
@@ -66,113 +63,108 @@ export function Riepilogo({ id }: { id: string }) {
   const prossima = prossimaScheda(schede, tutte);
   const volume = pesoTotale(sessione.volumeKg);
 
+  const nSerie = serieDiLavoro(sessione);
+
   return (
-    <>
-      <div className="fine-testa">
-        {record.length ? (
-          <IconaTinta icona={IconTrophy} colore="#e9b44c" misura={64} />
-        ) : (
-          <IconaTinta icona={IconCircleCheck} colore="#3ccf91" misura={64} />
+    <div className="colonne fine" style={stileScheda(indiceScheda(schede, sessione.schedaId))}>
+      <div className="colonna lato">
+        <div className="fine-testa">
+          <Piatto sopra={sessione.schedaNome} sotto={nSerie === 1 ? '1 serie' : `${nSerie} serie`} />
+          <h1>{record.length === 1 ? 'Nuovo record!' : record.length ? 'Nuovi record!' : 'Allenamento finito'}</h1>
+          <p>
+            {sessione.schedaNome}, {dataLunga(sessione.data).replace(/ \d{4}$/, '')}
+          </p>
+        </div>
+      </div>
+
+      <div className="colonna corpo">
+        <section className="riquadro">
+          <dl className="cifre">
+            <div>
+              <dt>minuti</dt>
+              <dd>{sessione.durataMin}</dd>
+            </div>
+            <div>
+              <dt>serie</dt>
+              <dd>{nSerie}</dd>
+            </div>
+            <div>
+              <dt>{volume.unita} in tutto</dt>
+              <dd>{volume.valore}</dd>
+            </div>
+          </dl>
+        </section>
+
+        {record.length > 0 && (
+          <section className="riquadro">
+            <h2 className="etichetta-sopra">{record.length === 1 ? 'Un nuovo record' : `${record.length} nuovi record`}</h2>
+            <ul className="elenco-record-oggi">
+              {record.map((r) => (
+                <li key={r.nome}>
+                  <IconTrophy size={20} stroke={1.8} aria-hidden="true" />
+                  <span>{r.nome}</span>
+                  <b>
+                    {r.serie}
+                    {r.kg ? '' : ' rip'}
+                  </b>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-        <h1>{record.length ? 'Nuovi record!' : 'Allenamento finito'}</h1>
-        <p className="testo-tenue piccolo">
-          {sessione.schedaNome} · {dataLunga(sessione.data).replace(/ \d{4}$/, '')}
-        </p>
-      </div>
 
-      <section className="riquadro riquadro-eroe">
-        <dl className="tre-cifre">
-          <div>
-            <dt>Durata</dt>
-            <dd>
-              {sessione.durataMin}
-              <small>min</small>
-            </dd>
-          </div>
-          <div>
-            <dt>Serie</dt>
-            <dd>{serieDiLavoro(sessione)}</dd>
-          </div>
-          <div>
-            <dt>Volume</dt>
-            <dd>
-              {volume.valore}
-              <small>{volume.unita}</small>
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      {record.length > 0 && (
-        <section className="riquadro">
-          <span className="etichetta-sopra">Record battuti</span>
-          <ul className="elenco-record-oggi">
-            {record.map((r) => (
-              <li key={r.nome}>
-                <IconaEsercizio nome={r.nome} misura={34} />
-                <span>{r.nome}</span>
-                <b>
-                  {r.serie}
-                  {r.kg ? '' : ' rip'}
-                </b>
-                <IconStar size={16} color="#e9b44c" aria-hidden="true" />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {precedente && (
-        <section className="riquadro">
-          <span className="etichetta-sopra">Rispetto all’ultima volta</span>
-          <div className="confronto">
-            {sessione.volumeKg > 0 && precedente.volumeKg > 0 && (
+        {precedente && (
+          <section className="riquadro">
+            <h2 className="etichetta-sopra">Rispetto all’ultima volta</h2>
+            <div className="confronto">
+              {sessione.volumeKg > 0 && precedente.volumeKg > 0 && (
+                <Confronto
+                  nome="Volume"
+                  oggi={sessione.volumeKg}
+                  prima={precedente.volumeKg}
+                  testo={(n) => `${numero(Math.round(n))} kg`}
+                />
+              )}
+              <Confronto nome="Serie" oggi={nSerie} prima={serieDiLavoro(precedente)} testo={String} />
               <Confronto
-                nome="Volume"
-                oggi={sessione.volumeKg}
-                prima={precedente.volumeKg}
-                testo={(n) => `${pesoTotale(n).valore} ${pesoTotale(n).unita}`}
+                nome="Durata"
+                oggi={sessione.durataMin}
+                prima={precedente.durataMin}
+                testo={(n) => `${n} min`}
+                neutro
               />
-            )}
-            <Confronto nome="Serie" oggi={serieDiLavoro(sessione)} prima={serieDiLavoro(precedente)} testo={String} />
-            <Confronto
-              nome="Durata"
-              oggi={sessione.durataMin}
-              prima={precedente.durataMin}
-              testo={(n) => `${n} min`}
-              neutro
-            />
-          </div>
-        </section>
-      )}
+            </div>
+          </section>
+        )}
 
-      {prossima && (
-        <p className="prossima-volta">
-          Prossima volta: <strong style={{ color: 'var(--testo)' }}>{prossima.nome}</strong>
-          <IconArrowRight size={15} aria-hidden="true" />
-        </p>
-      )}
+        {prossima && (
+          <p className="prossima-volta">
+            La prossima volta tocca a <Disco indice={schede.indexOf(prossima)} misura={26} />
+            <strong>{prossima.nome}</strong>
+          </p>
+        )}
 
-      <div className="fila-pulsanti">
-        <button
-          type="button"
-          className="pulsante vetro grande"
-          onClick={() => {
-            segnaRitorno(false);
-            vai('allenati', PREFISSO_SESSIONE + sessione.id);
-          }}
-        >
-          Dettagli
-        </button>
-        <button type="button" className="pulsante primario grande" onClick={() => vai('allenati')}>
-          Fatto
-        </button>
+        <div className="fila-pulsanti">
+          <button
+            type="button"
+            className="pulsante grande"
+            onClick={() => {
+              segnaRitorno(false);
+              vai('allenati', PREFISSO_SESSIONE + sessione.id);
+            }}
+          >
+            Dettagli
+          </button>
+          <button type="button" className="pulsante primario grande" onClick={() => vai('allenati')}>
+            Fatto
+          </button>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
-/** Una riga del confronto: oggi (barra blu) e l'ultima volta (barra grigia), con la differenza. */
+/** Una riga del confronto: oggi (barra del colore della scheda) e l'ultima volta (barra grigia), con la differenza. */
 function Confronto({
   nome,
   oggi,
@@ -198,17 +190,13 @@ function Confronto({
           {diff === 0 ? 'uguale' : `${diff > 0 ? '+' : ''}${diff}%`}
         </span>
       </div>
-      <div className="barre-confronto" aria-label={`Oggi ${testo(oggi)}, l’ultima volta ${testo(prima)}`}>
-        <span>
-          <i style={{ width: `${(oggi / massimo) * 100}%` }} />
-        </span>
-        <span>
-          <i style={{ width: `${(prima / massimo) * 100}%` }} />
-        </span>
+      <div className="barre-confronto" aria-hidden="true">
+        <i style={{ width: `${(oggi / massimo) * 100}%` }} />
+        <i style={{ width: `${(prima / massimo) * 100}%` }} />
       </div>
-      <div className="testo-tenue piccolo" style={{ display: 'flex', justifyContent: 'space-between' }}>
+      <div className="confronto-valori piccolo">
         <span>Oggi {testo(oggi)}</span>
-        <span>Ultima volta {testo(prima)}</span>
+        <span className="testo-tenue">Ultima volta {testo(prima)}</span>
       </div>
     </div>
   );

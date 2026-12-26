@@ -5,7 +5,7 @@ import pacchetto from './package.json';
 
 // Colore di sfondo dell'app: usato anche per la barra di stato dell'iPhone
 // e per la schermata di avvio.
-const SFONDO = '#07090c';
+const SFONDO = '#e9ebee';
 
 // Regole di sicurezza (Content Security Policy) per la versione pubblicata,
 // le stesse di Bilancio. Il browser carica solo i file dell'app stessa e
@@ -39,7 +39,7 @@ export default defineConfig({
   // Percorsi relativi: l'app funziona sia in locale sia in una sottocartella
   // (es. https://utente.github.io/allenamento/) senza cambiare nulla.
   base: './',
-  // Numero di versione mostrato nella sezione Altro (preso da package.json).
+  // Numero di versione mostrato nella sezione Impostazioni (preso da package.json).
   define: {
     __VERSIONE__: JSON.stringify(pacchetto.version),
   },
